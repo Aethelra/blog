@@ -10,7 +10,6 @@ button_label: "View Original Post"
 button_url: "https://stats.mom.gov.sg/Pages/Recruitment-and-Resignation-Rate.aspx"
 button_title: "Chart: Recruitment And Resignation Rates"
 align: left
-excerpt: "When you are alone for days or weeks at a time, you eventually become drawn to people. Talking to randos is the norm. I’ll never forget the conversation with the aquarium fisherman, forest ranger, and women at the Thai market. It’s refreshing to compare notes on life with people from vastly different backgrounds."
 ---
 In the dynamic world of recruitment, knowing how frequently employees move jobs is as vital as knowing which skills are in demand. Singapore’s Ministry of Manpower (MOM) Labour Turnover data, including the Recruitment and Resignation Rates, provides a clear temperature check on talent confidence and market tightness.
 
