@@ -9,6 +9,11 @@ into the site's Uncode article layout and lists it on /news or /blog.
 - **Media**: put images in `media/<year>/<month>/`. They are published exactly as uploaded (never resized or
   re-encoded), at `/wp-content/uploads/<year>/<month>/<name>`.
 
+## Glossary
+
+`glossary.yml` lists abbreviations and what they stand for (e.g. `MOM: Ministry of Manpower`). In every post, the
+first time a term appears it gets its definition as a hover tooltip; posts never need HTML for this.
+
 ## Pages
 
 `pages/<page>.md` sets a main page's name and summary in browser tabs and search results (it does not change
