@@ -9,4 +9,18 @@ into the site's Uncode article layout and lists it on /news or /blog.
 - **Media**: put images in `media/<year>/<month>/`. They are published exactly as uploaded (never resized or
   re-encoded), at `/wp-content/uploads/<year>/<month>/<name>`.
 
+## Pages
+
+`pages/<page>.md` sets a main page's name and summary in browser tabs and search results (it does not change
+the page itself). `<page>` is the page's address, e.g. `about-us`, `employers`; the homepage is `home`.
+
+```yaml
+---
+title: About Us        # " – AethelRa Consulting" is added, except on the homepage (used exactly as written)
+description: One or two sentences on what the page offers.
+---
+```
+
+A page without a file keeps its current title and has no description.
+
 A push to this repository rebuilds the website.

@@ -23,7 +23,8 @@ they are dealt with.
 - [ ] Category and tag page headers (Business, News, Blog): stock background photos, and the Business page has no
   description yet. These can be set per category/tag once the Categories and Tags collections exist.
 
-## Page descriptions (what search engines show under the page title)
+## Page titles and descriptions (what search engines show)
 
-Each main page can have one: a file `pages/<page>.md` with a `description:` line (`pages/home.md` for the
-homepage). Posts already use their excerpt.
+- [ ] Write `pages/<page>.md` for the main pages (home, about-us, employers, jobseekers, contact-us,
+  privacy-policy, terms, accessibility) with a `title:` and `description:`; see README. Posts already use their
+  own title and excerpt.
