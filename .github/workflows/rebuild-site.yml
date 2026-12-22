@@ -1,0 +1,24 @@
+# Rebuild aethelra.com whenever posts or media change (e.g. an Andesine sync).
+# The Vercel deploy hook URL is stored as the repository secret VERCEL_DEPLOY_HOOK; it is never written here.
+name: Rebuild website
+on:
+  push:
+    branches: [main]
+    paths: ['posts/**', 'media/**']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::VERCEL_DEPLOY_HOOK is not set; the website was not rebuilt."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$HOOK" > /dev/null
+          echo "Rebuild requested."
