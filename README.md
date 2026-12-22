@@ -1,0 +1,12 @@
+# aethelra.com blog posts
+
+Each file in `posts/` is one article on aethelra.com. The website (a separate repository) builds every post
+into the site's Uncode article layout and lists it on /news or /blog.
+
+- **Front matter** (between the `---` lines): `title`, `date`, `type` (`news` or `blog`), `hero` (an image in
+  `media/`), optional `tags`, `excerpt`, `button_label` / `button_url` / `button_title`, `image`, `align`.
+- **Body**: Markdown. A heading named "Footnote" makes the list after it small print.
+- **Media**: put images in `media/<year>/<month>/`. They are published exactly as uploaded (never resized or
+  re-encoded), at `/wp-content/uploads/<year>/<month>/<name>`.
+
+A push to this repository rebuilds the website.
