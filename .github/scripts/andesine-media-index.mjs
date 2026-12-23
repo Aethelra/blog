@@ -63,7 +63,8 @@ async function indexCollection(client, COLLECTION, all) {
   if (!local?.draft?.fields) throw new Error(`${COLLECTION} has no schema of its own to update`);
   if (local.hasUnappliedChanges) { console.log(`::warning::the ${COLLECTION} schema has edits in progress in Andesine; the Hero/Image lists were left alone this time.`); return; }
   const before = local.draft.fields;
-  for (const label of FIELDS) if (!before.some((f) => f.label === label && f.kind === 'property' && f.type === 'select')) console.warn(`::warning::${COLLECTION} has no "${label}" drop-down`);
+  // Posts has both lists; Categories and Tags have only Hero. A collection with neither is worth a warning.
+  if (!FIELDS.some((label) => before.some((f) => f.label === label && f.kind === 'property' && f.type === 'select'))) console.warn(`::warning::${COLLECTION} has no ${FIELDS.join(' or ')} drop-down`);
   let added = 0;
   const after = before.map((f) => {
     if (f.kind !== 'property' || f.type !== 'select' || !FIELDS.includes(f.label)) return f;
