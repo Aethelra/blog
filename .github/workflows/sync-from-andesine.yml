@@ -22,7 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The branch's latest commit, not the one the run was started from: runs queue behind each other, and a queued
+      # run must see what the run before it committed.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,6 +66,7 @@ jobs:
           fi
           rebuild=$(git diff --cached --name-only | node .github/scripts/needs-rebuild.mjs .)
           git -c user.name="Andesine sync" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync posts and media ($EVENT_ID)"
+          git pull --rebase --quiet
           git push
           echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
       - name: Rebuild the website
