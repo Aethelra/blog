@@ -22,7 +22,11 @@ const repo = path.resolve(process.argv[2] || '.');
 const KEY = process.env.ANDESINE_PUBLISHABLE_KEY;
 const COLLECTION = process.env.ANDESINE_COLLECTION || '/Posts';
 const API = 'https://api.andesine.app';
-if (!KEY) throw new Error('ANDESINE_PUBLISHABLE_KEY is not set');
+if (!KEY) {
+  // Not set up yet (or the secret was removed): skip quietly instead of failing every scheduled run.
+  console.log('::warning::ANDESINE_PUBLISHABLE_KEY is not set; nothing was synced.');
+  process.exit(0);
+}
 const postsDir = path.join(repo, 'posts');
 
 async function api(pathAndQuery) {
