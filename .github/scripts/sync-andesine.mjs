@@ -51,19 +51,29 @@ async function publishedEntries() {
 // Andesine names keys in camelCase ("Button URL" -> buttonUrl); the posts use snake_case (button_url).
 const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z])([A-Z][a-z])/g, '$1_$2').toLowerCase();
 
-const td = new TurndownService({ headingStyle: 'atx', bulletListMarker: '-', emDelimiter: '*', strongDelimiter: '**', codeBlockStyle: 'fenced' });
+const td = new TurndownService({
+  // A paragraph holding only a non-breaking space is a deliberate vertical gap (a WordPress-era spacer): keep it.
+  blankReplacement: (content, node) => (node.nodeName === 'P' && node.textContent.includes('\u00a0') ? '\n\n&nbsp;\n\n' : node.isBlock ? '\n\n' : ''),
+  headingStyle: 'atx', bulletListMarker: '-', emDelimiter: '*', strongDelimiter: '**', codeBlockStyle: 'fenced' });
 td.use(gfm);
 td.keep(['abbr', 'sup', 'sub', 'u']);
 td.addRule('noImages', { filter: 'img', replacement: () => '' });
+// Andesine wraps each list item's text in <p>. An item's only paragraph is just its text, so the list stays tight
+// (no blank lines), also when the item holds a nested list.
+td.addRule('tightItem', {
+  filter: (n) => n.nodeName === 'P' && n.parentNode.nodeName === 'LI' && Array.from(n.parentNode.childNodes).filter((c) => c.nodeName === 'P').length === 1,
+  replacement: (content) => content,
+});
 
 async function bodyMarkdown(entry) {
   // The body is the "Content" fragment (a schema-less entry has only its whole document).
   const doc = entry.fragments?.content?.content ?? entry.content;
   let html = await toHTML(doc, { ...publishedContentOptions(entry), title: 'omit' });
   if (/<img\b/i.test(html)) console.warn(`  ${entry.path}: images in the body are not published (they come from media/ via the Hero/Image fields)`);
-  // Andesine wraps each list item's text in <p>; a single paragraph in an item is just its text (a tight list).
-  html = html.replace(/<li><p>([\s\S]*?)<\/p><\/li>/g, (m, inner) => (inner.includes('<p>') ? m : `<li>${inner}</li>`));
   html = html.replace(/ id="[^"]*"/g, '');   // heading anchors; the site adds none
+  // Table cells: Andesine writes the default spans and wraps each cell's text in <p>; a plain cell is just its text.
+  html = html.replace(/<(td|th) colspan="1" rowspan="1">/g, '<$1>');
+  html = html.replace(/<(td|th)([^>]*)><p>([\s\S]*?)<\/p><\/\1>/g, (m, tag, attrs, inner) => (inner.includes('<p>') ? m : `<${tag}${attrs}>${inner}</${tag}>`));
   return td.turndown(html).replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
