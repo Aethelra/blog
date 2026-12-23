@@ -4,6 +4,7 @@ id: 159669
 slug: average-weekly-paid-hours-singapore-industry-analysis-and-international-comparison
 type: blog
 date: 2025-10-01T03:00:51+08:00
+modified: 2026-12-23T04:46:33.053Z
 category: Business
 hero: 2025/10/original-0c6e70ffeb364a783ed502abd4c48e12.gif
 button_label: View Original Post

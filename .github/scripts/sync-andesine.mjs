@@ -114,6 +114,12 @@ for (const e of entries) {
   const fm = { ...old.fm, ...managed, slug };
   for (const [k, v] of Object.entries(fm)) if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete fm[k];
   const body = await bodyMarkdown(e);
+  // modified (the article's dateModified and the sitemap's lastmod) moves only when the post itself changed: to the
+  // time its Andesine version was saved. A new post has none; a republish with no change keeps the old one.
+  const withoutModified = (f, b) => YAML.stringify({ ...f, modified: undefined }, { lineWidth: 0 }) + b;
+  if (fs.existsSync(full) && withoutModified(fm, body) !== withoutModified(old.fm, old.body)) {
+    fm.modified = e.version?.createdAt || new Date().toISOString();
+  }
   const before = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
   writePost(full, fm, body);
   if (before === fs.readFileSync(full, 'utf8')) unchanged++;
