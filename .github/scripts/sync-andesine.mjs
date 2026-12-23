@@ -1,0 +1,114 @@
+// Sync published Andesine entries into posts/*.md. Run by the "Sync from Andesine" workflow.
+//
+//   ANDESINE_PUBLISHABLE_KEY  read-only key (reads published content only)
+//   ANDESINE_COLLECTION       collection path, default /Posts
+//   node .github/scripts/sync-andesine.mjs [repo dir]
+//
+// Rules (so the sync can never damage what it does not own):
+//  - Only entries published in Andesine are written. A post that is not in Andesine is never touched.
+//  - Front matter keys Andesine does not manage are kept as they are (e.g. a WordPress-era post's id, align).
+//  - A post is deleted only if it carries andesine_id and that entry is no longer published.
+//  - Images are never taken from Andesine (it re-encodes them); heroes come from media/ via the Hero field.
+//  - Nothing is written when nothing changed, so a repeated webhook makes no commit.
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
+import TurndownService from 'turndown';
+import { gfm } from 'turndown-plugin-gfm';
+import { toHTML } from '@andesine/converters/html';
+import { publishedContentOptions } from '@andesine/converters';
+
+const repo = path.resolve(process.argv[2] || '.');
+const KEY = process.env.ANDESINE_PUBLISHABLE_KEY;
+const COLLECTION = process.env.ANDESINE_COLLECTION || '/Posts';
+const API = 'https://api.andesine.app';
+if (!KEY) throw new Error('ANDESINE_PUBLISHABLE_KEY is not set');
+const postsDir = path.join(repo, 'posts');
+
+async function api(pathAndQuery) {
+  const r = await fetch(API + pathAndQuery, { headers: { Authorization: `Bearer ${KEY}` } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Andesine ${r.status} on ${pathAndQuery}: ${body.message || ''}`);
+  return body;
+}
+
+// Every published entry of the collection, from one snapshot (so a publish in the middle cannot mix versions).
+async function publishedEntries() {
+  const out = [];
+  let q = `/content/entries?channel=published&collectionPath=${encodeURIComponent(COLLECTION)}&includeContent=true&limit=50`;
+  for (;;) {
+    const page = await api(q);
+    out.push(...page.data);
+    if (!page.pagination?.hasMore) return out;
+    q = `/content/entries?snapshotID=${page.snapshotID}&cursor=${encodeURIComponent(page.pagination.nextCursor)}&collectionPath=${encodeURIComponent(COLLECTION)}&includeContent=true&limit=50`;
+  }
+}
+
+// Andesine names keys in camelCase ("Button URL" -> buttonUrl); the posts use snake_case (button_url).
+const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z])([A-Z][a-z])/g, '$1_$2').toLowerCase();
+
+const td = new TurndownService({ headingStyle: 'atx', bulletListMarker: '-', emDelimiter: '*', strongDelimiter: '**', codeBlockStyle: 'fenced' });
+td.use(gfm);
+td.keep(['abbr', 'sup', 'sub', 'u']);
+td.addRule('noImages', { filter: 'img', replacement: () => '' });
+
+async function bodyMarkdown(entry) {
+  // The body is the "Content" fragment (a schema-less entry has only its whole document).
+  const doc = entry.fragments?.content?.content ?? entry.content;
+  let html = await toHTML(doc, { ...publishedContentOptions(entry), title: 'omit' });
+  if (/<img\b/i.test(html)) console.warn(`  ${entry.path}: images in the body are not published (they come from media/ via the Hero/Image fields)`);
+  // Andesine wraps each list item's text in <p>; a single paragraph in an item is just its text (a tight list).
+  html = html.replace(/<li><p>([\s\S]*?)<\/p><\/li>/g, (m, inner) => (inner.includes('<p>') ? m : `<li>${inner}</li>`));
+  html = html.replace(/ id="[^"]*"/g, '');   // heading anchors; the site adds none
+  return td.turndown(html).replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+function readPost(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  return m ? { fm: YAML.parse(m[1]) || {}, body: m[2] } : { fm: {}, body: text };
+}
+function writePost(file, fm, body) {
+  const yaml = YAML.stringify(fm, { lineWidth: 0 }).trimEnd();
+  fs.writeFileSync(file, `---\n${yaml}\n---\n${body}`);
+}
+
+const entries = await publishedEntries();
+console.log(`Andesine ${COLLECTION}: ${entries.length} published entr${entries.length === 1 ? 'y' : 'ies'}`);
+fs.mkdirSync(postsDir, { recursive: true });
+const existing = new Map();   // andesine_id or slug -> file
+for (const f of fs.readdirSync(postsDir).filter((f) => f.endsWith('.md'))) {
+  const { fm } = readPost(path.join(postsDir, f));
+  existing.set(`slug:${fm.slug || f.slice(0, -3)}`, f);
+  if (fm.andesine_id) existing.set(`id:${fm.andesine_id}`, f);
+}
+
+const seen = new Set();
+let written = 0, unchanged = 0, removed = 0;
+for (const e of entries) {
+  const props = Object.fromEntries(Object.entries(e.properties || {}).map(([k, v]) => [snake(k), v?.value ?? null]));
+  const slug = (props.slug || e.slugPath.split('/').pop()).trim();
+  if (!/^[a-z0-9-]+$/.test(slug)) { console.warn(`  skipped ${e.path}: slug "${slug}" may only use a-z, 0-9 and -`); continue; }
+  const file = existing.get(`id:${e.id}`) || existing.get(`slug:${slug}`) || `${slug}.md`;
+  const full = path.join(postsDir, file);
+  const old = fs.existsSync(full) ? readPost(full) : { fm: {}, body: '' };
+  // Managed keys: the entry's title and every field it has; empty fields are dropped (as on a new post).
+  const managed = { title: e.name, ...props, andesine_id: e.id };
+  delete managed.slug;
+  if (managed.date && old.fm.date && String(old.fm.date).startsWith(managed.date)) managed.date = old.fm.date; // keep the time of day
+  else if (managed.date) managed.date = `${managed.date}T09:00:00+08:00`;
+  const fm = { ...old.fm, ...managed, slug };
+  for (const [k, v] of Object.entries(fm)) if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete fm[k];
+  const body = await bodyMarkdown(e);
+  const before = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
+  writePost(full, fm, body);
+  if (before === fs.readFileSync(full, 'utf8')) unchanged++;
+  else { written++; console.log(`  ${before === null ? 'added' : 'updated'} posts/${file}`); }
+  seen.add(file);
+}
+// An empty answer never deletes anything: a wrong collection path or an API hiccup must not wipe the blog.
+for (const f of entries.length ? fs.readdirSync(postsDir).filter((f) => f.endsWith('.md')) : []) {
+  const { fm } = readPost(path.join(postsDir, f));
+  if (fm.andesine_id && !seen.has(f)) { fs.rmSync(path.join(postsDir, f)); removed++; console.log(`  removed posts/${f} (no longer published in Andesine)`); }
+}
+console.log(`done: ${written} written, ${unchanged} unchanged, ${removed} removed`);
