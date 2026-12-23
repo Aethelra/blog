@@ -99,6 +99,43 @@ async function drivePictureList() {
   }
   return drivePictures;
 }
+// A GIF still from the site's /stills/gif/ page carries a code naming its GIF (website build.mjs, gifStill): a black
+// band of STILL_BAND of the height at the bottom, whose last STILL_CODE holds STILL_CELLS black/white blocks:
+// guards 1,0 · the first 32 bits of the GIF's SHA-256 · the 8-bit sum of those 4 bytes · guards 0,1. The same numbers
+// as the build: they are the format.
+const STILL_BAND = 0.16, STILL_CODE = 0.06, STILL_CELLS = 44;
+async function readStillCode(bytes) {
+  const { data, info } = await sharp(bytes).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const code = Math.round(h * STILL_CODE);
+  if (code < 3 || w < STILL_CELLS * 3) return null;
+  const y0 = h - code + Math.floor(code / 4), y1 = h - Math.floor(code / 4);
+  const bits = [];
+  for (let i = 0; i < STILL_CELLS; i++) {
+    const x0 = Math.floor((i * w) / STILL_CELLS + w / STILL_CELLS / 4), x1 = Math.ceil(((i + 1) * w) / STILL_CELLS - w / STILL_CELLS / 4);
+    let sum = 0, n = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { sum += data[y * w + x]; n++; }
+    const mean = sum / n;
+    if (mean > 64 && mean < 192) return null;   // neither black nor white: not a code
+    bits.push(mean >= 128 ? 1 : 0);
+  }
+  if (bits[0] !== 1 || bits[1] !== 0 || bits[42] !== 0 || bits[43] !== 1) return null;
+  const byte = (k) => bits.slice(2 + k * 8, 10 + k * 8).reduce((v, b) => (v << 1) | b, 0);
+  const id = [0, 1, 2, 3].map(byte);
+  if (((id[0] + id[1] + id[2] + id[3]) & 255) !== byte(4)) return null;
+  return id.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+let driveGifIds;   // first 32 bits of SHA-256 (hex) -> media path, for the Drive GIFs
+function driveGifs() {
+  if (driveGifIds) return driveGifIds;
+  driveGifIds = new Map();
+  const dir = path.join(repo, 'media', 'files');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.gif$/i.test(f)) : []) {
+    const id = crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex').slice(0, 8);
+    if (!driveGifIds.has(id)) driveGifIds.set(id, `files/${f}`);
+  }
+  return driveGifIds;
+}
 const andesineDir = path.join(repo, 'media', 'andesine');
 const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp', gif: 'gif', avif: 'avif' };
 async function assetBytes(a) {
@@ -130,15 +167,29 @@ async function lookUpPicture(entry, assetID) {
   const source = variants.find((a) => a.variant === 'source');
   if (!source) throw new Error(`${entry.path}: picture ${assetID} has no source file in Andesine`);
   const probe = variants.find((a) => a.variant === 'thumbnail') || source;
-  const fp = await fingerprint(await assetBytes(probe));
+  const probeBytes = await assetBytes(probe);
+  // A GIF still says which GIF it stands for; the code is exact, so it wins over comparing pictures.
+  let gifId = await readStillCode(probeBytes);
+  if (!gifId && probe !== source) gifId = await readStillCode(await assetBytes(source));
+  if (gifId) {
+    if (driveGifs().has(gifId)) return driveGifs().get(gifId);
+    console.log(`::warning::${entry.path}: a GIF still names a GIF that is not in the Drive folder any more (code ${gifId}); the still itself is shown`);
+  }
+  const fp = await fingerprint(probeBytes);
   const ratio = source.width / source.height;
-  let best = null;
+  const matches = [];
   for (const d of await drivePictureList()) {
     if (Math.abs(d.ratio - ratio) / ratio > 0.01) continue;
     const dist = fpDistance(fp, d.fp);
-    if (dist <= FINGERPRINT_MAX && (!best || dist < best.dist)) best = { rel: d.rel, dist };
+    if (dist <= FINGERPRINT_MAX) matches.push({ rel: d.rel, dist });
   }
-  if (best) return best.rel;
+  matches.sort((a, b) => a.dist - b.dist);
+  // Two Drive pictures that look alike (e.g. GIFs that start on the same frame) cannot be told apart reliably: the
+  // closest is used, and the run says so, naming both.
+  if (matches.length > 1 && matches[1].dist - matches[0].dist < 2) {
+    console.log(`::warning::${entry.path}: a picture looks like more than one Drive picture (${matches.slice(0, 3).map((m) => `media/${m.rel}`).join(', ')}); using media/${matches[0].rel}. If it is the wrong one, make one of the GIFs start on a different frame.`);
+  }
+  if (matches.length) return matches[0].rel;
   const rel = `andesine/${assetID}.${EXT[source.format] || source.format}`;
   const file = path.join(repo, 'media', rel);
   if (!fs.existsSync(file)) {
