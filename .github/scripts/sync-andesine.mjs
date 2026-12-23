@@ -49,7 +49,20 @@ async function api(pathAndQuery) {
 }
 
 // Every published entry of the collection, from one snapshot (so a publish in the middle cannot mix versions).
-async function publishedEntries() { return publishedEntriesOf(COLLECTION); }
+// Posts live in COLLECTION and in its type folders (Posts/Blog, Posts/News). Andesine lists only a collection's own
+// entries, not its subcollections', so each folder is asked for separately; a folder that does not exist (or has
+// nothing published) answers 404 and adds nothing. The folder sets the post's type; the Type field is the fallback
+// for a post outside the folders.
+const TYPE_FOLDERS = { Blog: 'blog', News: 'news' };
+async function publishedEntries() {
+  const out = await publishedEntriesOf(COLLECTION);
+  for (const folder of Object.keys(TYPE_FOLDERS)) {
+    try { out.push(...(await publishedEntriesOf(`${COLLECTION}/${folder}`))); }
+    catch (e) { if (!/^Andesine 404 /.test(e.message)) throw e; }
+  }
+  return out;
+}
+const folderType = (e) => { const m = String(e.path || '').match(/^\/[^/]+\/([^/]+)\//); return m && TYPE_FOLDERS[m[1]] ? TYPE_FOLDERS[m[1]] : null; };
 async function publishedEntriesOf(collection) {
   const out = [];
   let q = `/content/entries?channel=published&collectionPath=${encodeURIComponent(collection)}&includeContent=true&limit=50`;
@@ -272,6 +285,11 @@ for (const e of entries) {
   const old = fs.existsSync(full) ? readPost(full) : { fm: {}, body: '' };
   // Managed keys: the entry's title and every field it has; empty fields are dropped (as on a new post).
   const managed = { title: e.name, ...props, andesine_id: e.id };
+  const typeFromFolder = folderType(e);
+  if (typeFromFolder) {
+    if (props.type && props.type !== typeFromFolder) console.log(`  ${e.path}: its Type says "${props.type}" but it is in the ${typeFromFolder} folder; the folder wins`);
+    managed.type = typeFromFolder;
+  }
   delete managed.slug;
   if (managed.date && old.fm.date && String(old.fm.date).startsWith(managed.date)) managed.date = old.fm.date; // keep the time of day
   else if (managed.date) managed.date = `${managed.date}T09:00:00+08:00`;
