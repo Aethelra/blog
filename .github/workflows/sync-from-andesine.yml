@@ -1,6 +1,8 @@
-# Bring posts published in Andesine into posts/, then rebuild the website.
-# Started by the website's /api/andesine/ webhook receiver on every publish, and every 30 minutes as a safety net
-# (a run with nothing new writes nothing and does not rebuild). Secrets: ANDESINE_PUBLISHABLE_KEY, VERCEL_DEPLOY_HOOK.
+# Bring media from the Drive "Media Library" folder and posts published in Andesine into the repo, then rebuild the
+# website. Started by the website's /api/andesine/ webhook receiver on every publish, and every 30 minutes as a safety
+# net. A run with nothing new writes nothing; a picture no post uses yet is committed without a rebuild.
+# Secrets: ANDESINE_PUBLISHABLE_KEY, ANDESINE_SCHEMA_KEY, GDRIVE_SA_KEY, VERCEL_DEPLOY_HOOK. Variables: GDRIVE_FOLDER_ID,
+# ANDESINE_COLLECTION (default /Posts), MEDIA_INDEX_DRY_RUN (1 = only report what the drop-downs would gain).
 name: Sync from Andesine
 on:
   workflow_dispatch:
@@ -24,9 +26,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install the sync script's dependencies
+      - name: Install the sync scripts' dependencies
         working-directory: .github/scripts
         run: npm ci --no-audit --no-fund
+      # Media first, so a post can use a picture dropped into the folder just before it was published.
+      # A Drive or Andesine schema problem is reported but does not hold back the posts.
+      - name: Copy media from the Drive folder
+        continue-on-error: true
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          GDRIVE_FOLDER_ID: ${{ vars.GDRIVE_FOLDER_ID }}
+        run: node .github/scripts/drive-media.mjs .
+      - name: List the pictures in Andesine's Hero/Image drop-downs
+        continue-on-error: true
+        env:
+          ANDESINE_SCHEMA_KEY: ${{ secrets.ANDESINE_SCHEMA_KEY }}
+          ANDESINE_COLLECTION: ${{ vars.ANDESINE_COLLECTION || '/Posts' }}
+          MEDIA_INDEX_DRY_RUN: ${{ vars.MEDIA_INDEX_DRY_RUN }}
+        run: node .github/scripts/andesine-media-index.mjs .
       - name: Sync published posts
         env:
           ANDESINE_PUBLISHABLE_KEY: ${{ secrets.ANDESINE_PUBLISHABLE_KEY }}
@@ -37,17 +54,18 @@ jobs:
         env:
           EVENT_ID: ${{ inputs.event_id || 'schedule' }}
         run: |
-          git add -A posts
+          git add -A posts media
           if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Nothing new in Andesine."
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing new in Andesine or the Drive folder."
             exit 0
           fi
-          git -c user.name="Andesine sync" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync posts from Andesine ($EVENT_ID)"
+          rebuild=$(git diff --cached --name-only | node .github/scripts/needs-rebuild.mjs .)
+          git -c user.name="Andesine sync" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync posts and media ($EVENT_ID)"
           git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
       - name: Rebuild the website
-        if: steps.commit.outputs.changed == 'true'
+        if: steps.commit.outputs.rebuild == 'true'
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
