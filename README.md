@@ -40,6 +40,18 @@ never wipe the blog), which means deleting the last entry of a collection would 
 (Singapore time); it appears within about half an hour after midnight that day. `scheduled-posts.json` lists the
 posts that are waiting.
 
+## Pictures inside a post
+
+Put a picture anywhere in the text with Andesine's **Image** block: type `/image` on an empty line, then upload it or
+pick it with **Choose existing**. You see it in place while you write, and the site shows it there with Uncode's lightbox.
+
+- If the same picture is in the Drive **Media Library**, the site shows the Drive original (byte for byte), not
+  Andesine's copy. Otherwise it shows Andesine's copy, which looks the same but is re-encoded.
+- **GIFs:** Andesine refuses animated pictures (GIF, APNG and animated WebP alike). Put the GIF in the Media Library,
+  and in the post insert a still of its **first frame**; the site shows the animated GIF in its place.
+- Nothing is left behind: a copy the site stored from Andesine is deleted as soon as no post uses it.
+- The older line form still works: a paragraph that is only `[image: <Drive file name> | <alt text>]`.
+
 ## Pictures (from Google Drive)
 
 1. Put the file in the **Media Library** folder in Google Drive (aethelraconsulting@gmail.com). Within 30 minutes (or at
