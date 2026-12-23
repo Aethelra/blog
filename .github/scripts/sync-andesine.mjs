@@ -294,6 +294,13 @@ for (const e of entries) {
   if (managed.date && old.fm.date && String(old.fm.date).startsWith(managed.date)) managed.date = old.fm.date; // keep the time of day
   else if (managed.date) managed.date = `${managed.date}T09:00:00+08:00`;
   const fm = { ...old.fm, ...managed, slug };
+  // A post's type comes from its folder (Posts/Blog, Posts/News). One with none (e.g. created at the top of Posts) is
+  // skipped with a warning instead of written, because the website cannot build a post without a type.
+  if (!Object.values(TYPE_FOLDERS).includes(fm.type)) {
+    console.log(`::warning::${e.path}: not in Posts/Blog or Posts/News, so it has no type; move it into one of those folders. Skipped.`);
+    if (fs.existsSync(full)) seen.add(file);
+    continue;
+  }
   for (const [k, v] of Object.entries(fm)) if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete fm[k];
   const body = await bodyMarkdown(e);
   // modified (the article's dateModified and the sitemap's lastmod) moves only when the post itself changed: to the

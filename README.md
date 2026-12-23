@@ -11,7 +11,7 @@ into the site's Uncode article layout and lists it on /news or /blog.
 
 ## Writing a new post in Andesine
 
-Start it from the template: in the sidebar, **Posts → + → New from template → Post template**. It has every field, with
+Start it inside its folder: in the sidebar, **Posts → Blog** (or **News**) **→ + → New from template → Post template**. The folder decides whether it is a Blog or a News post; a post outside both folders is not published on the site. It has every field, with
 Category "Business", Button label "View Original Post", Align "left" and Show image ticked already set. A post made with
 "New entry" shows only the required fields; any other field can be added by typing `/` on an empty line **below** the
 Content box (the menu's "Optional fields"). Publishing puts the post on the site within about a minute.
