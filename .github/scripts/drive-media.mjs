@@ -9,6 +9,7 @@
 //  - Lossless: a file is written only after its bytes match the MD5 that Drive reports for it.
 //  - Additive: a file removed from Drive stays in media/files/ (a published post may still show it).
 //  - A changed file in Drive (same name, new bytes) replaces the copy; an unchanged one is not downloaded again.
+//  - A file whose bytes are already in media/ under any name (e.g. a WordPress-era hero) is not copied a second time.
 //  - Google Docs/Sheets/Slides and folders are skipped (they have no bytes to copy).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +67,15 @@ export async function syncDriveMedia(repo) {
   fs.mkdirSync(dir, { recursive: true });
   const files = await listFolder(token, folderId);
   const byName = new Map();
-  let copied = 0, unchanged = 0, skipped = 0;
+  // Every file already in media/, by size; hashed only when a Drive file of the same size asks, at most once each.
+  // Drive reports each file's MD5 and size in the listing, so a duplicate is recognised without downloading it.
+  const bySize = new Map();
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { const n = fs.statSync(p).size; bySize.set(n, [...(bySize.get(n) || []), p]); } } };
+  walk(path.join(repo, 'media'));
+  const hashes = new Map();
+  const hashOf = (p) => { if (!hashes.has(p)) hashes.set(p, md5(fs.readFileSync(p))); return hashes.get(p); };
+  const sameBytes = (f, except) => (bySize.get(Number(f.size)) || []).find((p) => p !== except && f.md5Checksum && hashOf(p) === f.md5Checksum);
+  let copied = 0, unchanged = 0, skipped = 0, already = 0;
   for (const f of files) {
     if (!COPYABLE.test(f.mimeType || '')) { console.log(`  skipped "${f.name}" (${f.mimeType}): not an image, video, audio or PDF file`); skipped++; continue; }
     const name = mediaName(f.name);
@@ -74,7 +83,9 @@ export async function syncDriveMedia(repo) {
     if (byName.has(name.toLowerCase())) { console.warn(`::warning::skipped "${f.name}": "${byName.get(name.toLowerCase())}" already gives the name ${name}`); skipped++; continue; }
     byName.set(name.toLowerCase(), f.name);
     const target = path.join(dir, name);
-    if (fs.existsSync(target) && f.md5Checksum && md5(fs.readFileSync(target)) === f.md5Checksum) { unchanged++; continue; }
+    if (fs.existsSync(target) && fs.statSync(target).size === Number(f.size) && f.md5Checksum && hashOf(target) === f.md5Checksum) { unchanged++; continue; }
+    const dup = sameBytes(f, target);
+    if (dup) { console.log(`  "${f.name}" is already in media/ as ${path.relative(path.join(repo, 'media'), dup)}; not copied again`); already++; continue; }
     const r = await fetch(`${API}/files/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(`Drive download of "${f.name}" failed (${r.status})`);
     const buf = Buffer.from(await r.arrayBuffer());
@@ -83,8 +94,8 @@ export async function syncDriveMedia(repo) {
     copied++;
     console.log(`  copied media/${MEDIA_DIR}/${name} (${buf.length} bytes, md5 ${f.md5Checksum})`);
   }
-  console.log(`Drive media: ${copied} copied, ${unchanged} unchanged, ${skipped} skipped (${files.length} in the folder)`);
-  return { copied, unchanged, skipped };
+  console.log(`Drive media: ${copied} copied, ${unchanged} unchanged, ${already} already in media/, ${skipped} skipped (${files.length} in the folder)`);
+  return { copied, unchanged, already, skipped };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
