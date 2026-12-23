@@ -1,8 +1,8 @@
-// Keep the Hero and Image drop-downs of the Andesine Posts schema in step with the Drive "Media Library" folder: every
+// Keep the Hero and Image drop-downs of the Andesine Posts, Categories and Tags schemas in step with the Drive "Media Library" folder: every
 // picture copied from it into media/files/ is an option (as files/<name>), so a post picks its picture from a list. Run by the "Sync from Andesine" workflow after drive-media.mjs.
 //
 //   ANDESINE_SCHEMA_KEY        Andesine secret key with Collections: Write (and nothing else)
-//   ANDESINE_COLLECTION        collection path, default /Posts
+//   ANDESINE_COLLECTION        one collection path; by default /Posts, /Categories and /Tags (a missing one is skipped)
 //   MEDIA_INDEX_DRY_RUN=1      print what would be added, change nothing
 //   node .github/scripts/andesine-media-index.mjs [repo dir]
 //
@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 
 const repo = path.resolve(process.argv[2] || '.');
 const KEY = process.env.ANDESINE_SCHEMA_KEY;
-const COLLECTION = process.env.ANDESINE_COLLECTION || '/Posts';
+const COLLECTIONS = process.env.ANDESINE_COLLECTION ? [process.env.ANDESINE_COLLECTION] : ['/Posts', '/Categories', '/Tags'];
 const DRY = process.env.MEDIA_INDEX_DRY_RUN === '1';
 const FIELDS = ['Hero', 'Image'];                       // schema fields (by label) that list pictures
 const PICTURE = /\.(webp|png|jpe?g|gif|avif|svg)$/i;
@@ -53,7 +53,12 @@ async function main() {
   const client = createClient({ apiKey: KEY });
   // Only pictures from the Drive folder (media/files/) are added; the WordPress-era lists stay as they were chosen.
   const all = pictures(path.join(repo, 'media', 'files')).map((p) => `files/${p}`).sort();
-  const schema = await call(client.schemas.get({ collectionPath: COLLECTION }), 'reading the schema');
+  for (const c of COLLECTIONS) await indexCollection(client, c, all);
+}
+async function indexCollection(client, COLLECTION, all) {
+  let schema;
+  try { schema = await call(client.schemas.get({ collectionPath: COLLECTION }), 'reading the schema'); }
+  catch (e) { if (COLLECTION !== '/Posts' && /404|not.?found/i.test(e.message)) { console.log(`Media index: ${COLLECTION} does not exist; skipped.`); return; } throw e; }
   const local = schema?.local;
   if (!local?.draft?.fields) throw new Error(`${COLLECTION} has no schema of its own to update`);
   if (local.hasUnappliedChanges) { console.log(`::warning::the ${COLLECTION} schema has edits in progress in Andesine; the Hero/Image lists were left alone this time.`); return; }
@@ -67,11 +72,11 @@ async function main() {
     added += missing.length;
     return { ...f, options: [...f.options, ...missing] };
   });
-  if (!added) { console.log(`Media index: the Hero/Image lists already name all ${all.length} pictures from the Drive folder.`); return; }
+  if (!added) { console.log(`Media index: ${COLLECTION}'s lists already name all ${all.length} pictures from the Drive folder.`); return; }
   const problem = onlyAddsOptions(before, after);
   if (problem) throw new Error(`refusing to change the schema: ${problem}`);
   if (DRY) { console.log(`Media index (dry run): ${added} option(s) would be added; nothing changed.`); return; }
   await call(client.schemas.apply({ schemaID: local.id, definition: { ...local.draft, fields: after }, expectedHash: local.draftHash ?? undefined, confirmedDataLoss: true, name: `Media index: ${added} picture(s) added to the lists` }), 'updating the schema');
-  console.log(`Media index: added ${added} option(s); ${all.length} pictures from the Drive folder are listed.`);
+  console.log(`Media index: ${COLLECTION}: added ${added} option(s); ${all.length} pictures from the Drive folder are listed.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(`::error::${e.message}`); process.exit(1); });

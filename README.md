@@ -16,6 +16,17 @@ Category "Business", Button label "View Original Post", Align "left" and Show im
 "New entry" shows only the required fields; any other field can be added by typing `/` on an empty line **below** the
 Content box (the menu's "Optional fields"). Publishing puts the post on the site within about a minute.
 
+## Categories, tags and scheduled posts
+
+- **Categories and tags:** a post's Category and Tags each get their own page on the site (/category/<name>/,
+  /tag/<name>/), listing their posts, and the post links to them. A new category or tag needs nothing else. To give
+  one its own hero picture or a description, add an entry with exactly the same name to the Andesine **Categories**
+  or **Tags** collection, pick its Hero (from the Media Library) and write its Description, then publish it. A post
+  with no category is filed under "Uncategorized", as WordPress did.
+- **Scheduling:** a post dated after today is published in Andesine as usual but stays off the site until its date
+  (Singapore time); it appears within about half an hour after midnight that day. `scheduled-posts.json` lists the
+  posts that are waiting.
+
 ## Pictures (from Google Drive)
 
 1. Put the file in the **Media Library** folder in Google Drive (aethelraconsulting@gmail.com). Within 30 minutes (or at

@@ -2,6 +2,10 @@
 //
 //   ANDESINE_PUBLISHABLE_KEY  read-only key (reads published content only)
 //   ANDESINE_COLLECTION       collection path, default /Posts
+//
+// It also syncs the Categories and Tags collections (each entry is a category or tag by name, with an optional Hero
+// and Description) into categories/<slug>.md and tags/<slug>.md, and writes scheduled-posts.json: the posts dated
+// after today (Singapore time). When a post's day comes it leaves that list, and the changed file rebuilds the site.
 //   node .github/scripts/sync-andesine.mjs [repo dir]
 //
 // Rules (so the sync can never damage what it does not own):
@@ -37,14 +41,15 @@ async function api(pathAndQuery) {
 }
 
 // Every published entry of the collection, from one snapshot (so a publish in the middle cannot mix versions).
-async function publishedEntries() {
+async function publishedEntries() { return publishedEntriesOf(COLLECTION); }
+async function publishedEntriesOf(collection) {
   const out = [];
-  let q = `/content/entries?channel=published&collectionPath=${encodeURIComponent(COLLECTION)}&includeContent=true&limit=50`;
+  let q = `/content/entries?channel=published&collectionPath=${encodeURIComponent(collection)}&includeContent=true&limit=50`;
   for (;;) {
     const page = await api(q);
     out.push(...page.data);
     if (!page.pagination?.hasMore) return out;
-    q = `/content/entries?snapshotID=${page.snapshotID}&cursor=${encodeURIComponent(page.pagination.nextCursor)}&collectionPath=${encodeURIComponent(COLLECTION)}&includeContent=true&limit=50`;
+    q = `/content/entries?snapshotID=${page.snapshotID}&cursor=${encodeURIComponent(page.pagination.nextCursor)}&collectionPath=${encodeURIComponent(collection)}&includeContent=true&limit=50`;
   }
 }
 
@@ -132,3 +137,51 @@ for (const f of entries.length ? fs.readdirSync(postsDir).filter((f) => f.endsWi
   if (fm.andesine_id && !seen.has(f)) { fs.rmSync(path.join(postsDir, f)); removed++; console.log(`  removed posts/${f} (no longer published in Andesine)`); }
 }
 console.log(`done: ${written} written, ${unchanged} unchanged, ${removed} removed`);
+
+// ---------- Categories and Tags ----------
+// The slug is the site's own (build.mjs termSlug): a category "Hiring Tips" is /category/hiring-tips/.
+const termSlug = (name) => String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+async function syncTerms(collection, dirName) {
+  const dir = path.join(repo, dirName);
+  fs.mkdirSync(dir, { recursive: true });
+  let list;
+  try { list = await publishedEntriesOf(collection); }
+  catch (e) {
+    // Andesine answers 404 for a collection with nothing published (or none at all): there is nothing to sync.
+    if (/^Andesine 404 /.test(e.message)) { console.log(`Andesine ${collection}: nothing published`); return; }
+    console.log(`::warning::${collection}: ${e.message}; left as it was`); return;
+  }
+  const kept = new Set();
+  let changed = 0;
+  for (const e of list) {
+    const slug = termSlug(e.name);
+    if (!slug) { console.warn(`  skipped ${e.path}: its name has no letters or digits`); continue; }
+    const props = Object.fromEntries(Object.entries(e.properties || {}).map(([k, v]) => [snake(k), v?.value ?? null]));
+    const fm = { name: e.name.trim(), hero: props.hero || undefined, description: String(props.description || '').trim() || undefined, andesine_id: e.id };
+    const file = path.join(dir, `${slug}.md`);
+    const text = `---\n${YAML.stringify(fm, { lineWidth: 0 }).trimEnd()}\n---\n`;
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) { fs.writeFileSync(file, text); changed++; console.log(`  wrote ${dirName}/${slug}.md`); }
+    kept.add(`${slug}.md`);
+  }
+  // Like posts: an empty answer deletes nothing, and only files this sync wrote (with andesine_id) are ever removed.
+  for (const f of list.length ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')) : []) {
+    if (kept.has(f)) continue;
+    if (readPost(path.join(dir, f)).fm.andesine_id) { fs.rmSync(path.join(dir, f)); changed++; console.log(`  removed ${dirName}/${f} (no longer published in Andesine)`); }
+  }
+  console.log(`Andesine ${collection}: ${list.length} published, ${changed} file(s) changed`);
+}
+await syncTerms('/Categories', 'categories');
+await syncTerms('/Tags', 'tags');
+
+// ---------- scheduled posts ----------
+const sgDay = (d) => new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+const today = sgDay(Date.now());
+const scheduled = fs.readdirSync(postsDir).filter((f) => f.endsWith('.md'))
+  .map((f) => ({ post: f, day: sgDay(readPost(path.join(postsDir, f)).fm.date) }))
+  .filter((x) => x.day > today).sort((a, b) => a.day.localeCompare(b.day) || a.post.localeCompare(b.post));
+const scheduleFile = path.join(repo, 'scheduled-posts.json');
+const scheduleText = JSON.stringify(scheduled, null, 2) + '\n';
+if (!fs.existsSync(scheduleFile) || fs.readFileSync(scheduleFile, 'utf8') !== scheduleText) {
+  fs.writeFileSync(scheduleFile, scheduleText);
+  console.log(`scheduled-posts.json: ${scheduled.length ? scheduled.map((x) => `${x.post} on ${x.day}`).join(', ') : 'none waiting'}`);
+}
