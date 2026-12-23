@@ -1,0 +1,38 @@
+# Renew Google Drive's change notifications for the "Media Library" folder, every day. Drive notification channels
+# expire (at most 7 days) and Google never extends them, so this subscribes again and stops the previous channel.
+# Notifications go to https://aethelra.com/api/drive/, which starts "Sync from Andesine". If this ever stops, the sync's
+# 30-minute timer still picks new media up. Secrets: GDRIVE_SA_KEY, DRIVE_CHANNEL_TOKEN (same value as in Vercel).
+name: Renew Drive notifications
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+concurrency:
+  group: drive-watch
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the scripts' dependencies
+        working-directory: .github/scripts
+        run: npm ci --no-audit --no-fund
+      - name: Subscribe again and stop the previous channel
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_CHANNEL_TOKEN: ${{ secrets.DRIVE_CHANNEL_TOKEN }}
+        run: node .github/scripts/drive-watch.mjs .
+      - name: Record the current channel
+        run: |
+          git add .github/drive-channel.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="Drive notifications" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Renew Drive notifications"
+          git pull --rebase --quiet
+          git push
