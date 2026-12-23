@@ -41,14 +41,13 @@ jobs:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           GDRIVE_FOLDER_ID: ${{ vars.GDRIVE_FOLDER_ID }}
         run: node .github/scripts/drive-media.mjs .
-      - name: List the pictures in Andesine's Hero/Image drop-downs
+      - name: List the pictures in Andesine's Hero/Image drop-downs (Posts, Categories, Tags)
         continue-on-error: true
         env:
           ANDESINE_SCHEMA_KEY: ${{ secrets.ANDESINE_SCHEMA_KEY }}
-          ANDESINE_COLLECTION: ${{ vars.ANDESINE_COLLECTION || '/Posts' }}
           MEDIA_INDEX_DRY_RUN: ${{ vars.MEDIA_INDEX_DRY_RUN }}
         run: node .github/scripts/andesine-media-index.mjs .
-      - name: Sync published posts
+      - name: Sync published posts, categories and tags
         env:
           ANDESINE_PUBLISHABLE_KEY: ${{ secrets.ANDESINE_PUBLISHABLE_KEY }}
           ANDESINE_COLLECTION: ${{ vars.ANDESINE_COLLECTION || '/Posts' }}
@@ -58,7 +57,7 @@ jobs:
         env:
           EVENT_ID: ${{ inputs.event_id || 'schedule' }}
         run: |
-          git add -A posts media
+          git add -A posts media categories tags scheduled-posts.json
           if git diff --cached --quiet; then
             echo "rebuild=false" >> "$GITHUB_OUTPUT"
             echo "Nothing new in Andesine or the Drive folder."
