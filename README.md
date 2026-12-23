@@ -9,6 +9,13 @@ into the site's Uncode article layout and lists it on /news or /blog.
 - **Media**: put images in `media/<year>/<month>/`. They are published exactly as uploaded (never resized or
   re-encoded), at `/wp-content/uploads/<year>/<month>/<name>`.
 
+## Writing a new post in Andesine
+
+Start it from the template: in the sidebar, **Posts → + → New from template → Post template**. It has every field, with
+Category "Business", Button label "View Original Post", Align "left" and Show image ticked already set. A post made with
+"New entry" shows only the required fields; any other field can be added by typing `/` on an empty line **below** the
+Content box (the menu's "Optional fields"). Publishing puts the post on the site within about a minute.
+
 ## Pictures (from Google Drive)
 
 1. Put the file in the **Media Library** folder in Google Drive (aethelraconsulting@gmail.com). Within 30 minutes (or at
