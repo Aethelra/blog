@@ -86,16 +86,25 @@ const FINGERPRINT_MAX = 8;
 const fingerprint = async (input) => sharp(input).resize(16, 16, { fit: 'fill' }).greyscale().raw().toBuffer();
 const fpDistance = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
 let drivePictures;   // [{ rel, ratio, fp }], read once
+// The Drive folder's files below media/: media/files/, and any file media/.drive.json says the folder holds elsewhere
+// (a Drive upload identical to a file that was already in the repo is not copied twice).
+function driveMediaPaths() {
+  const out = new Set();
+  const dir = path.join(repo, 'media', 'files');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) out.add(`files/${f}`);
+  const list = path.join(repo, 'media', '.drive.json');
+  if (fs.existsSync(list)) for (const v of Object.values(JSON.parse(fs.readFileSync(list, 'utf8')))) if (v?.path && fs.existsSync(path.join(repo, 'media', v.path))) out.add(v.path);
+  return [...out].sort();
+}
 async function drivePictureList() {
   if (drivePictures) return drivePictures;
-  const dir = path.join(repo, 'media', 'files');
   drivePictures = [];
-  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp|avif|gif)$/i.test(f)) : []) {
+  for (const rel of driveMediaPaths().filter((r) => /\.(jpe?g|png|webp|avif|gif)$/i.test(r))) {
     try {
-      const file = path.join(dir, f);
+      const file = path.join(repo, 'media', rel);
       const m = await sharp(file).metadata();
-      drivePictures.push({ rel: `files/${f}`, ratio: m.width / m.height, fp: await fingerprint(file) });
-    } catch (e) { console.warn(`  media/files/${f}: not readable as a picture (${e.message})`); }
+      drivePictures.push({ rel, ratio: m.width / m.height, fp: await fingerprint(file) });
+    } catch (e) { console.warn(`  media/${rel}: not readable as a picture (${e.message})`); }
   }
   return drivePictures;
 }
@@ -103,16 +112,19 @@ async function drivePictureList() {
 // band of STILL_BAND of the height at the bottom, whose last STILL_CODE holds STILL_CELLS black/white blocks:
 // guards 1,0 · the first 32 bits of the GIF's SHA-256 · the 8-bit sum of those 4 bytes · guards 0,1. The same numbers
 // as the build: they are the format.
-const STILL_BAND = 0.16, STILL_CODE = 0.06, STILL_CELLS = 44;
+// The still's corners are rounded by 2em (the em: STILL_EM of the label row's height) and the code row is inset by that.
+const STILL_BAND = 0.16, STILL_CODE = 0.06, STILL_CELLS = 44, STILL_EM = 0.55, STILL_RADIUS_EM = 2;
 async function readStillCode(bytes) {
-  const { data, info } = await sharp(bytes).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(bytes).flatten({ background: '#ffffff' }).greyscale().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   const code = Math.round(h * STILL_CODE);
-  if (code < 3 || w < STILL_CELLS * 3) return null;
+  const label = Math.round(h * STILL_BAND) - code, em = Math.round(label * STILL_EM);
+  const r = Math.min(Math.round(STILL_RADIUS_EM * em), Math.floor(w / 4)), span = w - 2 * r;
+  if (code < 3 || span < STILL_CELLS * 3) return null;
   const y0 = h - code + Math.floor(code / 4), y1 = h - Math.floor(code / 4);
   const bits = [];
   for (let i = 0; i < STILL_CELLS; i++) {
-    const x0 = Math.floor((i * w) / STILL_CELLS + w / STILL_CELLS / 4), x1 = Math.ceil(((i + 1) * w) / STILL_CELLS - w / STILL_CELLS / 4);
+    const x0 = Math.floor(r + (i * span) / STILL_CELLS + span / STILL_CELLS / 4), x1 = Math.ceil(r + ((i + 1) * span) / STILL_CELLS - span / STILL_CELLS / 4);
     let sum = 0, n = 0;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { sum += data[y * w + x]; n++; }
     const mean = sum / n;
@@ -129,10 +141,9 @@ let driveGifIds;   // first 32 bits of SHA-256 (hex) -> media path, for the Driv
 function driveGifs() {
   if (driveGifIds) return driveGifIds;
   driveGifIds = new Map();
-  const dir = path.join(repo, 'media', 'files');
-  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.gif$/i.test(f)) : []) {
-    const id = crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex').slice(0, 8);
-    if (!driveGifIds.has(id)) driveGifIds.set(id, `files/${f}`);
+  for (const rel of driveMediaPaths().filter((r) => /\.gif$/i.test(r))) {
+    const id = crypto.createHash('sha256').update(fs.readFileSync(path.join(repo, 'media', rel))).digest('hex').slice(0, 8);
+    if (!driveGifIds.has(id)) driveGifIds.set(id, rel);
   }
   return driveGifIds;
 }
@@ -150,16 +161,16 @@ async function assetBytes(a) {
 const cacheFile = path.join(postsDir, '.andesine-pictures.json');
 const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {};
 const cacheUsed = new Set();
-const driveListKey = () => (fs.existsSync(path.join(repo, 'media', 'files')) ? fs.readdirSync(path.join(repo, 'media', 'files')).sort().join('\n') : '');
+const driveListKey = () => driveMediaPaths().join('\n');
 const DRIVE_KEY = crypto.createHash('sha256').update(driveListKey()).digest('hex').slice(0, 16);
 
 // The media path (below media/) a body picture is shown from.
 async function pictureFor(entry, assetID) {
   cacheUsed.add(assetID);
   const hit = cache[assetID];
-  if (hit && fs.existsSync(path.join(repo, 'media', hit.rel)) && (hit.rel.startsWith('files/') || hit.drive === DRIVE_KEY)) return hit.rel;
+  if (hit && fs.existsSync(path.join(repo, 'media', hit.rel)) && (!hit.rel.startsWith('andesine/') || hit.drive === DRIVE_KEY)) return hit.rel;
   const rel = await lookUpPicture(entry, assetID);
-  cache[assetID] = rel.startsWith('files/') ? { rel } : { rel, drive: DRIVE_KEY };
+  cache[assetID] = rel.startsWith('andesine/') ? { rel, drive: DRIVE_KEY } : { rel };
   return rel;
 }
 async function lookUpPicture(entry, assetID) {

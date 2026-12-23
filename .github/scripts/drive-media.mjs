@@ -76,7 +76,10 @@ export async function syncDriveMedia(repo) {
   const hashOf = (p) => { if (!hashes.has(p)) hashes.set(p, md5(fs.readFileSync(p))); return hashes.get(p); };
   const sameBytes = (f, except) => (bySize.get(Number(f.size)) || []).find((p) => p !== except && f.md5Checksum && hashOf(p) === f.md5Checksum);
   let copied = 0, unchanged = 0, skipped = 0, already = 0;
-  const uploaded = {};   // media/files/ name -> when it was uploaded to Drive (written to media/.drive.json)
+  // Every file in the folder now -> where its bytes are below media/ (its own copy, or an identical file that was
+  // already there) and when it was uploaded to Drive. Written to media/.drive.json for the build and the sync.
+  const inFolder = {};
+  const note = (f, rel) => { inFolder[f.name] = { path: rel, ...(f.createdTime ? { uploaded: f.createdTime } : {}) }; };
   for (const f of files) {
     if (!COPYABLE.test(f.mimeType || '')) { console.log(`  skipped "${f.name}" (${f.mimeType}): not an image, video, audio or PDF file`); skipped++; continue; }
     const name = mediaName(f.name);
@@ -84,22 +87,22 @@ export async function syncDriveMedia(repo) {
     if (byName.has(name.toLowerCase())) { console.warn(`::warning::skipped "${f.name}": "${byName.get(name.toLowerCase())}" already gives the name ${name}`); skipped++; continue; }
     byName.set(name.toLowerCase(), f.name);
     const target = path.join(dir, name);
-    if (fs.existsSync(target) && fs.statSync(target).size === Number(f.size) && f.md5Checksum && hashOf(target) === f.md5Checksum) { unchanged++; if (f.createdTime) uploaded[name] = f.createdTime; continue; }
+    if (fs.existsSync(target) && fs.statSync(target).size === Number(f.size) && f.md5Checksum && hashOf(target) === f.md5Checksum) { unchanged++; note(f, `${MEDIA_DIR}/${name}`); continue; }
     const dup = sameBytes(f, target);
-    if (dup) { console.log(`  "${f.name}" is already in media/ as ${path.relative(path.join(repo, 'media'), dup)}; not copied again`); already++; continue; }
+    if (dup) { const rel = path.relative(path.join(repo, 'media'), dup).split(path.sep).join('/'); console.log(`  "${f.name}" is already in media/ as ${rel}; not copied again`); note(f, rel); already++; continue; }
     const r = await fetch(`${API}/files/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(`Drive download of "${f.name}" failed (${r.status})`);
     const buf = Buffer.from(await r.arrayBuffer());
     if (!f.md5Checksum || md5(buf) !== f.md5Checksum) throw new Error(`"${f.name}": the downloaded bytes do not match Drive's checksum; nothing written`);
     fs.writeFileSync(target, buf);
-    if (f.createdTime) uploaded[name] = f.createdTime;
+    note(f, `${MEDIA_DIR}/${name}`);
     copied++;
     console.log(`  copied media/${MEDIA_DIR}/${name} (${buf.length} bytes, md5 ${f.md5Checksum})`);
   }
   // Upload times of the files in the folder now (for the labels of the GIF stills), only when the listing answered.
   if (files.length) {
     const file = path.join(repo, 'media', '.drive.json');
-    const text = JSON.stringify(Object.fromEntries(Object.entries(uploaded).sort()), null, 2) + '\n';
+    const text = JSON.stringify(Object.fromEntries(Object.entries(inFolder).sort(([a], [b]) => a.localeCompare(b))), null, 2) + '\n';
     if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
   }
   console.log(`Drive media: ${copied} copied, ${unchanged} unchanged, ${already} already in media/, ${skipped} skipped (${files.length} in the folder)`);
