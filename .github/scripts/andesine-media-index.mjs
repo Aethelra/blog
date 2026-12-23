@@ -1,6 +1,5 @@
-// Keep the Hero and Image drop-downs of the Andesine Posts schema in step with media/: every picture in media/ (the
-// WordPress-era files and the ones copied from the Drive "Media Library" folder into media/files/) is an option, so a
-// post picks its picture from a list. Run by the "Sync from Andesine" workflow after drive-media.mjs.
+// Keep the Hero and Image drop-downs of the Andesine Posts schema in step with the Drive "Media Library" folder: every
+// picture copied from it into media/files/ is an option (as files/<name>), so a post picks its picture from a list. Run by the "Sync from Andesine" workflow after drive-media.mjs.
 //
 //   ANDESINE_SCHEMA_KEY        Andesine secret key with Collections: Write (and nothing else)
 //   ANDESINE_COLLECTION        collection path, default /Posts
@@ -52,7 +51,8 @@ export function onlyAddsOptions(before, after) {
 async function main() {
   if (!KEY) { console.log('::warning::ANDESINE_SCHEMA_KEY is not set; the Hero/Image lists were not updated.'); return; }
   const client = createClient({ apiKey: KEY });
-  const all = pictures(path.join(repo, 'media')).sort();
+  // Only pictures from the Drive folder (media/files/) are added; the WordPress-era lists stay as they were chosen.
+  const all = pictures(path.join(repo, 'media', 'files')).map((p) => `files/${p}`).sort();
   const schema = await call(client.schemas.get({ collectionPath: COLLECTION }), 'reading the schema');
   const local = schema?.local;
   if (!local?.draft?.fields) throw new Error(`${COLLECTION} has no schema of its own to update`);
@@ -67,11 +67,11 @@ async function main() {
     added += missing.length;
     return { ...f, options: [...f.options, ...missing] };
   });
-  if (!added) { console.log(`Media index: the Hero/Image lists already name all ${all.length} pictures in media/.`); return; }
+  if (!added) { console.log(`Media index: the Hero/Image lists already name all ${all.length} pictures from the Drive folder.`); return; }
   const problem = onlyAddsOptions(before, after);
   if (problem) throw new Error(`refusing to change the schema: ${problem}`);
   if (DRY) { console.log(`Media index (dry run): ${added} option(s) would be added; nothing changed.`); return; }
   await call(client.schemas.apply({ schemaID: local.id, definition: { ...local.draft, fields: after }, expectedHash: local.draftHash ?? undefined, confirmedDataLoss: true, name: `Media index: ${added} picture(s) added to the lists` }), 'updating the schema');
-  console.log(`Media index: added ${added} option(s); ${all.length} pictures in media/ are listed.`);
+  console.log(`Media index: added ${added} option(s); ${all.length} pictures from the Drive folder are listed.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(`::error::${e.message}`); process.exit(1); });
