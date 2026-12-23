@@ -18,14 +18,27 @@ Content box (the menu's "Optional fields"). Publishing puts the post on the site
 
 ## Categories, tags and scheduled posts
 
-- **Categories and tags:** a post's Category and Tags each get their own page on the site (/category/<name>/,
-  /tag/<name>/), listing their posts, and the post links to them. A new category or tag needs nothing else. To give
-  one its own hero picture or a description, add an entry with exactly the same name to the Andesine **Categories**
-  or **Tags** collection, pick its Hero (from the Media Library) and write its Description, then publish it. A post
-  with no category is filed under "Uncategorized", as WordPress did.
-- **Scheduling:** a post dated after today is published in Andesine as usual but stays off the site until its date
-  (Singapore time); it appears within about half an hour after midnight that day. `scheduled-posts.json` lists the
-  posts that are waiting.
+Every category and tag a published post uses has its own page on the site (/category/<name>/, /tag/<name>/),
+listing its posts, and the post links to it. A post with no category is filed under "Uncategorized", as WordPress did.
+
+**A new category or tag.** Category and Tags are drop-downs in the Posts schema, so a new name is added there once:
+Posts (⋮) → edit the schema → click the **Category** (or **Tags**) field → type the name in **Add option**, Enter →
+**Save & apply** (the content-loss warning is safe here: adding an option removes nothing). Then pick it on a post and
+publish; its page appears within about a minute, with the default hero.
+
+**Its own hero and description (optional).**
+1. Drop the picture into the Drive **Media Library** folder; within seconds it is listed in every Hero drop-down.
+2. In the Andesine **Categories** (or **Tags**) collection: **+ → New entry**, named exactly like the drop-down option
+   (capitals and punctuation do not matter).
+3. On the empty line below the name type `/`, add **Hero** and **Description**, fill them in, and publish.
+
+To change it, edit that entry and publish again. To go back to the default hero, **clear its Hero field and publish;
+do not delete the entry.** The sync never deletes anything when Andesine answers with an empty list (so a glitch can
+never wipe the blog), which means deleting the last entry of a collection would leave its hero on the site.
+
+**Scheduling.** A post dated after today is published in Andesine as usual but stays off the site until its date
+(Singapore time); it appears within about half an hour after midnight that day. `scheduled-posts.json` lists the
+posts that are waiting.
 
 ## Pictures (from Google Drive)
 
