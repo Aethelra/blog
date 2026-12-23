@@ -13,8 +13,12 @@ image: 2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png
 align: left
 excerpt: The Labour Market Report for the Second Quarter of 2025 indicates a cooling but resilient labour market in Singapore, characterized by a continued increase in employment alongside moderating retrenchments and job vacancy rates.
 andesine_id: ent_2PK6QJBLjfknr1APddAv6d
+show_image: false
+modified: 2026-12-23T16:48:38.481Z
 ---
 The Labour Market Report for the Second Quarter of 2025 indicates a **cooling but resilient** labour market in Singapore, characterized by a continued increase in employment alongside moderating retrenchments and job vacancy rates.
+
+[image: 2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png |  | ]
 
 # **Key Findings**
 
