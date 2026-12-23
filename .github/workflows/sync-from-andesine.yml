@@ -1,0 +1,55 @@
+# Bring posts published in Andesine into posts/, then rebuild the website.
+# Started by the website's /api/andesine/ webhook receiver on every publish, and every 30 minutes as a safety net
+# (a run with nothing new writes nothing and does not rebuild). Secrets: ANDESINE_PUBLISHABLE_KEY, VERCEL_DEPLOY_HOOK.
+name: Sync from Andesine
+on:
+  workflow_dispatch:
+    inputs:
+      event_id:
+        description: Andesine event that started this run (for the log)
+        required: false
+  schedule:
+    - cron: '*/30 * * * *'
+concurrency:
+  group: andesine-sync
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the sync script's dependencies
+        working-directory: .github/scripts
+        run: npm ci --no-audit --no-fund
+      - name: Sync published posts
+        env:
+          ANDESINE_PUBLISHABLE_KEY: ${{ secrets.ANDESINE_PUBLISHABLE_KEY }}
+          ANDESINE_COLLECTION: ${{ vars.ANDESINE_COLLECTION || '/Posts' }}
+        run: node .github/scripts/sync-andesine.mjs .
+      - name: Commit changes
+        id: commit
+        env:
+          EVENT_ID: ${{ inputs.event_id || 'schedule' }}
+        run: |
+          git add -A posts
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing new in Andesine."
+            exit 0
+          fi
+          git -c user.name="Andesine sync" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync posts from Andesine ($EVENT_ID)"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Rebuild the website
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 -X POST "$HOOK" > /dev/null
+          echo "Rebuild requested."
