@@ -26,7 +26,7 @@ export const MEDIA_DIR = 'files';   // media/files/<name>, served at /wp-content
 const API = process.env.GDRIVE_API || 'https://www.googleapis.com/drive/v3';
 const COPYABLE = /^(image|video|audio)\/|^application\/pdf$/;
 
-async function accessToken(key) {
+export async function accessToken(key) {
   const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const tokenUri = key.token_uri || 'https://oauth2.googleapis.com/token';
