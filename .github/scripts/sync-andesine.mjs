@@ -12,7 +12,10 @@
 //  - Only entries published in Andesine are written. A post that is not in Andesine is never touched.
 //  - Front matter keys Andesine does not manage are kept as they are (e.g. a WordPress-era post's id, align).
 //  - A post is deleted only if it carries andesine_id and that entry is no longer published.
-//  - Images are never taken from Andesine (it re-encodes them); heroes come from media/ via the Hero field.
+//  - Heroes come from media/ via the Hero field. A picture inserted in the body with Andesine's Image block is shown as
+//    the Drive Media Library original it matches (Andesine re-encodes uploads, so its copy is never the original file);
+//    one that matches no Drive picture is stored once as Andesine's copy in media/andesine/<asset id>.<ext>. A file in
+//    media/andesine/ that no post uses any more is deleted, so no copy is ever left behind.
 //  - Nothing is written when nothing changed, so a repeated webhook makes no commit.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +24,8 @@ import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import { toHTML } from '@andesine/converters/html';
 import { publishedContentOptions } from '@andesine/converters';
+import sharp from 'sharp';
+import crypto from 'node:crypto';
 
 const repo = path.resolve(process.argv[2] || '.');
 const KEY = process.env.ANDESINE_PUBLISHABLE_KEY;
@@ -33,7 +38,10 @@ if (!KEY) {
 }
 const postsDir = path.join(repo, 'posts');
 
+// Every request to Andesine is counted: the free plan stops the API for the rest of the month at 50,000 calls.
+let apiCalls = 0;
 async function api(pathAndQuery) {
+  apiCalls++;
   const r = await fetch(API + pathAndQuery, { headers: { Authorization: `Bearer ${KEY}` } });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Andesine ${r.status} on ${pathAndQuery}: ${body.message || ''}`);
@@ -70,16 +78,105 @@ td.addRule('tightItem', {
   replacement: (content) => content,
 });
 
+// ---------- pictures in the body ----------
+// Andesine names an uploaded picture only by an asset id and re-encodes it, so it is recognised by its content: a 16x16
+// greyscale fingerprint of Andesine's thumbnail against each Drive picture of the same shape (the same picture differs
+// by about 1 in 255 per pixel, a different one by tens). FINGERPRINT_MAX sits far between the two.
+const FINGERPRINT_MAX = 8;
+const fingerprint = async (input) => sharp(input).resize(16, 16, { fit: 'fill' }).greyscale().raw().toBuffer();
+const fpDistance = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+let drivePictures;   // [{ rel, ratio, fp }], read once
+async function drivePictureList() {
+  if (drivePictures) return drivePictures;
+  const dir = path.join(repo, 'media', 'files');
+  drivePictures = [];
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp|avif|gif)$/i.test(f)) : []) {
+    try {
+      const file = path.join(dir, f);
+      const m = await sharp(file).metadata();
+      drivePictures.push({ rel: `files/${f}`, ratio: m.width / m.height, fp: await fingerprint(file) });
+    } catch (e) { console.warn(`  media/files/${f}: not readable as a picture (${e.message})`); }
+  }
+  return drivePictures;
+}
+const andesineDir = path.join(repo, 'media', 'andesine');
+const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp', gif: 'gif', avif: 'avif' };
+async function assetBytes(a) {
+  apiCalls++;
+  const r = await fetch(a.url, { headers: { Authorization: `Bearer ${KEY}` } });
+  if (!r.ok) throw new Error(`Andesine ${r.status} downloading asset ${a.assetID} (${a.variant})`);
+  return Buffer.from(await r.arrayBuffer());
+}
+// Each picture is looked up once: posts/.andesine-pictures.json remembers which media file every Andesine picture is
+// shown from (committed with the posts). A picture shown from Andesine's copy is looked at again only when the Drive
+// folder's list of pictures changed, in case its original has arrived since. Entries no post uses are dropped.
+const cacheFile = path.join(postsDir, '.andesine-pictures.json');
+const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {};
+const cacheUsed = new Set();
+const driveListKey = () => (fs.existsSync(path.join(repo, 'media', 'files')) ? fs.readdirSync(path.join(repo, 'media', 'files')).sort().join('\n') : '');
+const DRIVE_KEY = crypto.createHash('sha256').update(driveListKey()).digest('hex').slice(0, 16);
+
+// The media path (below media/) a body picture is shown from.
+async function pictureFor(entry, assetID) {
+  cacheUsed.add(assetID);
+  const hit = cache[assetID];
+  if (hit && fs.existsSync(path.join(repo, 'media', hit.rel)) && (hit.rel.startsWith('files/') || hit.drive === DRIVE_KEY)) return hit.rel;
+  const rel = await lookUpPicture(entry, assetID);
+  cache[assetID] = rel.startsWith('files/') ? { rel } : { rel, drive: DRIVE_KEY };
+  return rel;
+}
+async function lookUpPicture(entry, assetID) {
+  const variants = (entry.assets || []).filter((a) => a.assetID === assetID);
+  const source = variants.find((a) => a.variant === 'source');
+  if (!source) throw new Error(`${entry.path}: picture ${assetID} has no source file in Andesine`);
+  const probe = variants.find((a) => a.variant === 'thumbnail') || source;
+  const fp = await fingerprint(await assetBytes(probe));
+  const ratio = source.width / source.height;
+  let best = null;
+  for (const d of await drivePictureList()) {
+    if (Math.abs(d.ratio - ratio) / ratio > 0.01) continue;
+    const dist = fpDistance(fp, d.fp);
+    if (dist <= FINGERPRINT_MAX && (!best || dist < best.dist)) best = { rel: d.rel, dist };
+  }
+  if (best) return best.rel;
+  const rel = `andesine/${assetID}.${EXT[source.format] || source.format}`;
+  const file = path.join(repo, 'media', rel);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(andesineDir, { recursive: true });
+    fs.writeFileSync(file, await assetBytes(source));
+    console.log(`  ${entry.path}: picture ${assetID} is not in the Drive folder; stored Andesine's copy as media/${rel}`);
+  }
+  return rel;
+}
+const usedAndesine = new Set();   // media/andesine/ files the published posts use
+
 async function bodyMarkdown(entry) {
   // The body is the "Content" fragment (a schema-less entry has only its whole document).
-  const doc = entry.fragments?.content?.content ?? entry.content;
+  const doc = structuredClone(entry.fragments?.content?.content ?? entry.content);
+  // Each picture becomes a placeholder paragraph, replaced after the conversion by the site's picture line
+  // [image: <media path> | <alt> | <caption>] (so the conversion cannot escape or drop it).
+  const pictures = [];
+  async function swap(node) {
+    if (!node || !Array.isArray(node.content)) return;
+    for (let i = 0; i < node.content.length; i++) {
+      const c = node.content[i];
+      if (c?.type === 'image' && c.attrs?.assetID) {
+        const rel = await pictureFor(entry, c.attrs.assetID);
+        if (rel.startsWith('andesine/')) usedAndesine.add(rel.slice('andesine/'.length));
+        const clean = (t) => String(t || '').replace(/[\]|\n]+/g, ' ').trim();
+        pictures.push(`[image: ${rel} | ${clean(c.attrs.alt)} | ${clean(c.attrs.caption)}]`);
+        node.content[i] = { type: 'paragraph', content: [{ type: 'text', text: `XRPICTURE${pictures.length - 1}X` }] };
+      } else await swap(c);
+    }
+  }
+  await swap(doc);
   let html = await toHTML(doc, { ...publishedContentOptions(entry), title: 'omit' });
-  if (/<img\b/i.test(html)) console.warn(`  ${entry.path}: images in the body are not published (they come from media/ via the Hero/Image fields)`);
+  if (/<img\b/i.test(html)) console.warn(`  ${entry.path}: a picture in the body has no Andesine asset and was left out`);
   html = html.replace(/ id="[^"]*"/g, '');   // heading anchors; the site adds none
   // Table cells: Andesine writes the default spans and wraps each cell's text in <p>; a plain cell is just its text.
   html = html.replace(/<(td|th) colspan="1" rowspan="1">/g, '<$1>');
   html = html.replace(/<(td|th)([^>]*)><p>([\s\S]*?)<\/p><\/\1>/g, (m, tag, attrs, inner) => (inner.includes('<p>') ? m : `<${tag}${attrs}>${inner}</${tag}>`));
-  return td.turndown(html).replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  return td.turndown(html).replace(/XRPICTURE(\d+)X/g, (m, n) => pictures[Number(n)]).replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
 function readPost(file) {
@@ -137,6 +234,23 @@ for (const f of entries.length ? fs.readdirSync(postsDir).filter((f) => f.endsWi
   if (fm.andesine_id && !seen.has(f)) { fs.rmSync(path.join(postsDir, f)); removed++; console.log(`  removed posts/${f} (no longer published in Andesine)`); }
 }
 console.log(`done: ${written} written, ${unchanged} unchanged, ${removed} removed`);
+// No orphans: a stored Andesine copy that no published post uses any more is deleted, and so is its cache entry
+// (never on an empty answer).
+if (entries.length) {
+  for (const id of Object.keys(cache)) if (!cacheUsed.has(id)) delete cache[id];
+  const text = Object.keys(cache).length ? JSON.stringify(Object.fromEntries(Object.entries(cache).sort()), null, 2) + '\n' : null;
+  if (text === null) { if (fs.existsSync(cacheFile)) fs.rmSync(cacheFile); }
+  else if (!fs.existsSync(cacheFile) || fs.readFileSync(cacheFile, 'utf8') !== text) fs.writeFileSync(cacheFile, text);
+}
+if (entries.length && fs.existsSync(andesineDir)) {
+  // In use = named by any post file now in posts/ (also one this run skipped), not only by the posts just written.
+  const postTexts = fs.readdirSync(postsDir).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(postsDir, f), 'utf8'));
+  for (const f of fs.readdirSync(andesineDir)) {
+    if (usedAndesine.has(f) || postTexts.some((t) => t.includes(`andesine/${f}`))) continue;
+    fs.rmSync(path.join(andesineDir, f));
+    console.log(`  removed media/andesine/${f} (no post uses it any more)`);
+  }
+}
 
 // ---------- Categories and Tags ----------
 // The slug is the site's own (build.mjs termSlug): a category "Hiring Tips" is /category/hiring-tips/.
@@ -172,6 +286,9 @@ async function syncTerms(collection, dirName) {
 }
 await syncTerms('/Categories', 'categories');
 await syncTerms('/Tags', 'tags');
+// About 1,500 scheduled runs a month: warn while there is still room under the free plan's 50,000.
+console.log(`Andesine API calls this run: ${apiCalls}`);
+if (apiCalls * 1500 > 35000) console.log(`::warning::${apiCalls} Andesine API calls in one run would be about ${apiCalls * 1500} a month, close to the free plan's 50,000 limit`);
 
 // ---------- scheduled posts ----------
 const sgDay = (d) => new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10);
