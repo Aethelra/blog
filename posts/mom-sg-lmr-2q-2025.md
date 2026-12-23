@@ -1,17 +1,18 @@
 ---
-title: "Singapore Labour Market Report, Second Quarter 2025 (MOM)"
+title: Singapore Labour Market Report, Second Quarter 2025 (MOM)
 id: 20528
 slug: mom-sg-lmr-2q-2025
 type: news
-date: "2025-10-01T03:00:51+08:00"
-category: "Business"
-hero: "2025/10/MOM-1.webp"
-button_label: "View Original Post"
-button_url: "https://stats.mom.gov.sg/Pages/Infographic-Labour-Market-2Q-2025.aspx"
+date: 2025-10-01T03:00:51+08:00
+category: Business
+hero: 2025/10/MOM-1.webp
+button_label: View Original Post
+button_url: https://stats.mom.gov.sg/Pages/Infographic-Labour-Market-2Q-2025.aspx
 button_title: "Infographic: Labour Market Second Quarter 2025"
-image: "2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png"
+image: 2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png
 align: left
-excerpt: "The Labour Market Report for the Second Quarter of 2025 indicates a cooling but resilient labour market in Singapore, characterized by a continued increase in employment alongside moderating retrenchments and job vacancy rates."
+excerpt: The Labour Market Report for the Second Quarter of 2025 indicates a cooling but resilient labour market in Singapore, characterized by a continued increase in employment alongside moderating retrenchments and job vacancy rates.
+andesine_id: ent_2PK6QJBLjfknr1APddAv6d
 ---
 The Labour Market Report for the Second Quarter of 2025 indicates a **cooling but resilient** labour market in Singapore, characterized by a continued increase in employment alongside moderating retrenchments and job vacancy rates.
 

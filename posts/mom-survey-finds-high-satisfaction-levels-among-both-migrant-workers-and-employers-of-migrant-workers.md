@@ -1,18 +1,19 @@
 ---
-title: "MOM Survey Finds High Satisfaction Levels Among Both Migrant Workers and Employers of Migrant Workers"
+title: MOM Survey Finds High Satisfaction Levels Among Both Migrant Workers and Employers of Migrant Workers
 id: 159623
 slug: mom-survey-finds-high-satisfaction-levels-among-both-migrant-workers-and-employers-of-migrant-workers
 type: news
-date: "2025-10-01T03:00:51+08:00"
-category: "Business"
-hero: "2025/10/MOM-1.webp"
-button_label: "View Original Post"
-button_url: "https://www.mom.gov.sg/newsroom/press-releases/2025/0821-migrant-worker-experience-and-employer-survey-2024"
-button_title: "MOM Survey Finds High Satisfaction Levels Among Both Migrant Workers and Employers of Migrant Workers"
+date: 2025-10-01T03:00:51+08:00
+category: Business
+hero: 2025/10/MOM-1.webp
+button_label: View Original Post
+button_url: https://www.mom.gov.sg/newsroom/press-releases/2025/0821-migrant-worker-experience-and-employer-survey-2024
+button_title: MOM Survey Finds High Satisfaction Levels Among Both Migrant Workers and Employers of Migrant Workers
 align: left
-excerpt: "The Ministry of Manpower’s (MOM) Migrant Worker Experience and Migrant Worker Employer Surveys showed high satisfaction levels among both migrant workers in Singapore and their employers. More than 9 in 10 migrant workers were satisfied with their working and living conditions in Singapore in 2024 – the highest satisfaction level since the survey was first conducted in 2011."
+excerpt: The Ministry of Manpower’s (MOM) Migrant Worker Experience and Migrant Worker Employer Surveys showed high satisfaction levels among both migrant workers in Singapore and their employers. More than 9 in 10 migrant workers were satisfied with their working and living conditions in Singapore in 2024 – the highest satisfaction level since the survey was first conducted in 2011.
+andesine_id: ent_5aHJ9JDdQmMrOtPxXqxF6g
 ---
-The Ministry of Manpower’s (<abbr class="glossarizer_replaced" tabindex="0" title="Ministry of Manpower">MOM</abbr>) Migrant Worker Experience and Migrant Worker Employer Surveys showed high satisfaction levels among both migrant workers in Singapore and their employers. More than 9 in 10 migrant workers were satisfied with their working and living conditions in Singapore in 2024 – the highest satisfaction level since the survey was first conducted in 2011.<sup>1</sup>  From the inaugural 2024 survey with employers of migrant workers, 7 in 10 were satisfied with the quality of their migrant workers. The high worker retention rate, with 3 in 4 employers renewing the work permits for over 80% of their migrant workers, demonstrates a stable and harmonious working relationship. These findings attest to Singapore’s ongoing efforts in building an effective migrant worker management framework and supporting the well-being of our migrant workers.
+The Ministry of Manpower’s (MOM) Migrant Worker Experience and Migrant Worker Employer Surveys showed high satisfaction levels among both migrant workers in Singapore and their employers. More than 9 in 10 migrant workers were satisfied with their working and living conditions in Singapore in 2024 – the highest satisfaction level since the survey was first conducted in 2011.<sup>1</sup>  From the inaugural 2024 survey with employers of migrant workers, 7 in 10 were satisfied with the quality of their migrant workers. The high worker retention rate, with 3 in 4 employers renewing the work permits for over 80% of their migrant workers, demonstrates a stable and harmonious working relationship. These findings attest to Singapore’s ongoing efforts in building an effective migrant worker management framework and supporting the well-being of our migrant workers.
 
 2 “Our migrant workers play a vital role in building our nation, and their well-being remains a key priority for MOM. Our survey findings affirm the positive impact of ongoing efforts to uplift standards, enhance liveability and care for our migrant workers. We will continue to work closely with employers, dormitory operators and community partners to ensure that our workers can work in safe conditions and help create a home away from home. At the same time, MOM is reviewing our Work Permit framework so that employers can have better access to higher-skilled migrant workers, supporting our transformation towards a higher-quality workforce,” said Minister of State for Manpower, Mr. Dinesh Vasu Dash.
 

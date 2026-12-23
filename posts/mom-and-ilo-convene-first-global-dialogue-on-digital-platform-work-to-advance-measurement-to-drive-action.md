@@ -1,17 +1,18 @@
 ---
-title: "MOM and ILO Convene First Global Dialogue on Digital Platform Work to Advance Measurement to Drive Action"
+title: MOM and ILO Convene First Global Dialogue on Digital Platform Work to Advance Measurement to Drive Action
 id: 159624
 slug: mom-and-ilo-convene-first-global-dialogue-on-digital-platform-work-to-advance-measurement-to-drive-action
 type: news
-date: "2025-10-01T03:00:51+08:00"
-category: "Business"
-hero: "2025/10/MOM-1.webp"
-button_label: "View Original Post"
-button_url: "https://stats.mom.gov.sg/Pages/Infographic-Labour-Market-2Q-2025.aspx"
+date: 2025-10-01T03:00:51+08:00
+category: Business
+hero: 2025/10/MOM-1.webp
+button_label: View Original Post
+button_url: https://stats.mom.gov.sg/Pages/Infographic-Labour-Market-2Q-2025.aspx
 button_title: "Infographic: Labour Market Second Quarter 2025"
-image: "2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png"
+image: 2025/10/mrsd-Labour-Market-Report-2Q-2025-Infographic-1-scaled.png
 align: center
 excerpt: "\tThe Global Dialogue on Digital Platform Work opened today in Singapore, convening over 150 policymakers, statisticians, social partners, platform operators, and researchers from over 20 countries around the world. Hosted by the Ministry of Manpower (MOM) Singapore’s Manpower Research and Statistics Department (MRSD) and the International Labour Organization (ILO), the conference marks a significant step in global knowledge exchange to address data gaps and drive action in the platform economy. It aims to support the establishment of trusted and harmonised international statistical frameworks for digital platform employment (DPE) that are crucial to inform inclusive, evidence-based, and future-ready policies for both worker protection and economic growth in Singapore and beyond. \r\n"
+andesine_id: ent_29L5zyzHtl5iUIGyvxlK6T
 ---
 The Global Dialogue on Digital Platform Work opened today in Singapore, convening over 150 policymakers, statisticians, social partners, platform operators, and researchers from over 20 countries around the world. Hosted by the Ministry of Manpower (MOM) Singapore’s Manpower Research and Statistics Department (MRSD) and the International Labour Organization (ILO), the conference marks a significant step in global knowledge exchange to address data gaps and drive action in the platform economy. It aims to support the establishment of trusted and harmonised international statistical frameworks for digital platform employment (DPE) that are crucial to inform inclusive, evidence-based, and future-ready policies for both worker protection and economic growth in Singapore and beyond.
 
@@ -23,7 +24,7 @@ The Global Dialogue on Digital Platform Work opened today in Singapore, convenin
 
 5 At the 21st International Conference of Labour Statisticians in 2023, MOM and the ILO produced a working paper which highlighted measurement challenges and called for standardised concepts and methods. This has led to the formation of an expert group on digital platform work, with Singapore co-hosting today’s Global Dialogue on Digital Platform Work with the ILO to further drive progress towards common measures that ensure that policies for platform workers are grounded in robust, comparable data.
 
-*Strengthening Standards Through International Dialogue and Collaboration* 
+*Strengthening Standards Through International Dialogue and Collaboration*
 
 6 The Global Dialogue on Digital Platform Work will convene diverse stakeholders for cross-border dialogue, knowledge sharing and multilateral collaboration. It will be guided by the following objectives:
 

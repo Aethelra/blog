@@ -3,13 +3,14 @@ title: "Decoding Singapore’s Job Market: What the MOM Recruitment and Resignat
 id: 159534
 slug: decoding-singapore-job-market
 type: blog
-date: "2025-10-01T03:00:51+08:00"
-category: "Business"
-hero: "2025/10/original-02509077a4d0dce7ecd6f702b7930422.gif"
-button_label: "View Original Post"
-button_url: "https://stats.mom.gov.sg/Pages/Recruitment-and-Resignation-Rate.aspx"
+date: 2025-10-01T03:00:51+08:00
+category: Business
+hero: 2025/10/original-02509077a4d0dce7ecd6f702b7930422.gif
+button_label: View Original Post
+button_url: https://stats.mom.gov.sg/Pages/Recruitment-and-Resignation-Rate.aspx
 button_title: "Chart: Recruitment And Resignation Rates"
 align: left
+andesine_id: ent_2CNHBQ3kFmVhKoIIbrxCb1
 ---
 In the dynamic world of recruitment, knowing how frequently employees move jobs is as vital as knowing which skills are in demand. Singapore’s Ministry of Manpower (MOM) Labour Turnover data, including the Recruitment and Resignation Rates, provides a clear temperature check on talent confidence and market tightness.
 
@@ -47,8 +48,8 @@ When drilling down into the **Summary Table** data by industry, we see distinct 
 
 # **Partnering with Market Experts**
 
-*At AethelRa Consulting, **expertise, resourcefulness, dedication, and efficiency** aren’t mere buzzwords—they’re how we help you turn MOM market insights into strategic advantage.*
+*At AethelRa Consulting,* ***expertise, resourcefulness, dedication, and efficiency*** *aren’t mere buzzwords—they’re how we help you turn MOM market insights into strategic advantage.*
 
 We use these figures to advise you on when to offer premium packages, where to focus retention efforts, and how to structure your offers to secure top talent in a competitive, yet moderating, market.
 
-> *Need to benchmark your company’s internal turnover against the Singapore industry standard? **Contact us today for a consultation on optimizing your recruitment and retention strategy.***
+> *Need to benchmark your company’s internal turnover against the Singapore industry standard?* ***Contact us today for a consultation on optimizing your recruitment and retention strategy.***
