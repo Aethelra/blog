@@ -13,6 +13,6 @@ const textsIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) =>
 const posts = [postsDir, path.join(repo, 'categories'), path.join(repo, 'tags')].flatMap(textsIn);
 const used = (rel) => posts.some((text) => text.includes(rel));
 // A GIF in the Drive folder also rebuilds: the site's /stills/gif/ page lists each one with its still.
-const why = changed.find((f) => /^(posts|categories|tags)\//.test(f) || f === 'scheduled-posts.json' || /^media\/(files\/[^/]+\.gif|\.drive\.json)$/i.test(f)) || changed.find((f) => f.startsWith('media/') && used(f.slice('media/'.length)));
+const why = changed.find((f) => /^(posts|categories|tags|pages)\//.test(f) || f === 'scheduled-posts.json' || /^media\/(files\/[^/]+\.gif|\.drive\.json)$/i.test(f)) || changed.find((f) => f.startsWith('media/') && used(f.slice('media/'.length)));
 console.error(why ? `rebuild: ${why}` : `no rebuild: ${changed.length ? 'only media no post uses yet' : 'nothing changed'}`);
 console.log(why ? 'true' : 'false');
