@@ -54,6 +54,12 @@ pick it with **Choose existing**. You see it in place while you write, and the s
 - Nothing is left behind: a copy the site stored from Andesine is deleted as soon as no post uses it.
 - The older line form still works: a paragraph that is only `[image: <Drive file name> | <alt text>]`.
 
+## Discussion on LinkedIn
+
+Posts have no comments (the WordPress comment form drew only spam). After sharing a post on LinkedIn, copy that
+LinkedIn post's address into the post's **LinkedIn post** field (type `/` below the article, Optional fields) and publish:
+the post then shows a **Discuss on LinkedIn** button beside the share icons. Without it, only the share icons show.
+
 ## Pictures (from Google Drive)
 
 1. Put the file in the **Media Library** folder in Google Drive (aethelraconsulting@gmail.com). Within 30 minutes (or at
